@@ -1,0 +1,3 @@
+1783841383270:add-city --name Казань --country Россия --lat 55.79 --lon 49.11
+1783841455913:update-weather
+1783841473292:create-admin --username root --email admin@app.com --password secret
