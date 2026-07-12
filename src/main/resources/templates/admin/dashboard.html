@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Панель Администратора</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; }
+        .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; color: white; text-decoration: none; font-size: 14px; }
+        .btn-primary { background-color: #007bff; }
+        .btn-success { background-color: #28a745; }
+        .btn-warning { background-color: #ffc107; color: black; }
+        .btn-danger { background-color: #dc3545; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; color: white; }
+        .bg-green { background-color: #28a745; }
+        .bg-red { background-color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="flex-between">
+        <h1>Панель Администратора</h1>
+        <a href="/" class="btn btn-primary">На главную сайта</a>
+    </div>
+
+    <div th:if="${param.userUpdated}" style="color: green;">Статус пользователя обновлен!</div>
+    <div th:if="${param.passwordReset}" style="color: green;">Пароль сброшен и отправлен на почту!</div>
+    <div th:if="${param.cacheCleared}" style="color: green;">Кэш Redis успешно очищен!</div>
+    <div th:if="${param.updateStarted}" style="color: green;">Задачи на обновление погоды отправлены в очередь!</div>
+
+    <div class="card">
+        <h2>Система и Кэш</h2>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <form th:action="@{/admin/actions/force-update}" method="post">
+                <button type="submit" class="btn btn-primary">Принудительно обновить погоду</button>
+            </form>
+            <form th:action="@{/admin/actions/clear-cache}" method="post">
+                <button type="submit" class="btn btn-warning">Очистить кэш Redis</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between">
+            <h2>Список городов</h2>
+            <a href="/admin/city/create" class="btn btn-success">+ Добавить город</a>
+        </div>
+        <table>
+            <tr>
+                <th>Город</th>
+                <th>Страна</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+            <tr th:each="city : ${cities}">
+                <td th:text="${city.city}"></td>
+                <td th:text="${city.country}"></td>
+                <td>
+                    <span th:if="${city.enabled}" class="badge bg-green">Активен</span>
+                    <span th:if="${!city.enabled}" class="badge bg-red">Отключен</span>
+                </td>
+                <td style="display: flex; gap: 5px;">
+                    <form th:action="@{/admin/cities/{id}/toggle(id=${city.id})}" method="post">
+                        <input type="hidden" name="enabled" th:value="${!city.enabled}">
+                        <button type="submit" class="btn btn-warning" th:text="${city.enabled ? 'Деактивировать' : 'Активировать'}"></button>
+                    </form>
+                    <form th:action="@{/admin/cities/{id}/delete(id=${city.id})}" method="post" onsubmit="return confirm('Точно удалить город?');">
+                        <button type="submit" class="btn btn-danger">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Пользователи</h2>
+        <table>
+            <tr>
+                <th>Имя пользователя</th>
+                <th>Email</th>
+                <th>Роль</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+            <tr th:each="user : ${users}">
+                <td th:text="${user.username}"></td>
+                <td th:text="${user.email}"></td>
+                <td th:text="${user.role}"></td>
+                <td>
+                    <span th:if="${user.enabled}" class="badge bg-green">Активен</span>
+                    <span th:if="${!user.enabled}" class="badge bg-red">Заблокирован</span>
+                </td>
+                <td style="display: flex; gap: 5px;">
+                    <form th:if="${user.role.name() != 'ADMIN'}" th:action="@{/admin/users/{id}/toggle(id=${user.id})}" method="post">
+                        <input type="hidden" name="enabled" th:value="${!user.enabled}">
+                        <button type="submit" class="btn btn-warning" th:text="${user.enabled ? 'Заблокировать' : 'Разблокировать'}"></button>
+                    </form>
+
+                    <form th:action="@{/admin/users/{id}/reset-password(id=${user.id})}" method="post" onsubmit="return confirm('Отправить пользователю новый пароль?');">
+                        <button type="submit" class="btn btn-primary">Сбросить пароль</button>
+                    </form>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+</body>
+</html>

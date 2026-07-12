@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${cityData.city} + ' - Погода'">Погода</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #4A90E2; --bg: #f4f7f6; --card-bg: #ffffff; --text: #333333; --text-muted: #777777; --radius: 12px; --shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
+        header { background: var(--card-bg); padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .logo { font-size: 22px; font-weight: 700; color: var(--primary); text-decoration: none; }
+        nav a { text-decoration: none; color: var(--text); font-weight: 500; margin-left: 20px; }
+        main { flex: 1; padding: 40px 20px; max-width: 1000px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+        footer { text-align: center; padding: 20px; color: var(--text-muted); font-size: 14px; background: var(--card-bg); }
+
+        .card { background: var(--card-bg); padding: 25px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 20px; }
+        .header-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .btn-back { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 500; transition: 0.2s; }
+        .btn-back:hover { background: var(--primary); color: white; }
+
+        .forecast-container { display: flex; gap: 15px; overflow-x: auto; padding-bottom: 10px; }
+        .daily-card { background: var(--bg); min-width: 120px; padding: 15px; border-radius: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="/" class="logo">⛅ WeatherApp</a>
+    <nav>
+        <a href="/profile">Мой профиль</a>
+    </nav>
+</header>
+
+<main>
+    <div class="header-title">
+        <h1 th:text="${cityData.city} + ', ' + ${cityData.country}" style="margin:0;">Город</h1>
+        <a href="/" class="btn-back">&larr; Назад</a>
+    </div>
+
+    <div th:if="${cityData.weatherInfo == null}" class="card">
+        <p style="color: var(--primary);">Погода обновляется. Пожалуйста, обновите страницу через несколько секунд.</p>
+    </div>
+
+    <div th:if="${cityData.weatherInfo != null}">
+        <div class="card">
+            <h2 style="margin-top:0;">Текущая погода</h2>
+            <h1 style="color: var(--primary); font-size: 48px; margin: 10px 0;" th:text="${cityData.weatherInfo.currentWeather.temperature} + ' °C'"></h1>
+            <p>💧 Влажность: <strong th:text="${cityData.weatherInfo.currentWeather.humidityPercentage} + '%'"></strong></p>
+            <p>💨 Скорость ветра: <strong th:text="${cityData.weatherInfo.currentWeather.windSpeed} + ' км/ч'"></strong></p>
+            <p>🧭 Направление: <strong th:text="${cityData.weatherInfo.currentWeather.windDirection} + '°'"></strong></p>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0;">Прогноз на 24 часа</h2>
+            <canvas id="hourlyChart" height="80"></canvas>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0;">Прогноз на неделю</h2>
+            <div class="forecast-container">
+                <div class="daily-card" th:each="temp, iterStat : ${cityData.weatherInfo.dailyWeather.temperatureMax}">
+                    <p style="color: var(--text-muted); font-size: 14px; margin:0;" th:text="${cityData.weatherInfo.dailyWeather.time[iterStat.index]}"></p>
+                    <h3 style="margin: 10px 0;" th:text="${temp} + ' °C'"></h3>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer>&copy; 2026 WeatherApp.</footer>
+
+<script th:if="${cityData.weatherInfo != null}" th:inline="javascript">
+    const timesRaw = /*[[${cityData.weatherInfo.hourlyWeather.time}]]*/ [];
+    const temperatures = /*[[${cityData.weatherInfo.hourlyWeather.temperature}]]*/ [];
+    const labels = timesRaw.map(t => new Date(t).getHours() + ":00");
+    const ctx = document.getElementById('hourlyChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{ label: 'Температура (°C)', data: temperatures, borderColor: '#4A90E2', backgroundColor: 'rgba(74, 144, 226, 0.1)', borderWidth: 2, fill: true, tension: 0.4 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } } }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+version: '3.8'
+services:
+  rabbitmq:
+    image: rabbitmq:4.2.5-management-alpine
+    container_name: rabbitmq_weatherapp
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    restart: unless-stopped
+
+    networks:
+      - weatherapp-network
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:17
+    container_name: weatherapp_postgres
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-weatherdb}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=256MB"
+    networks:
+      - weatherapp-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      retries: 5
+      timeout: 5s
+
+  valkey-node-1:
+    image: valkey/valkey:latest
+    container_name: weather-valkey-node-1
+    ports:
+      - "7001:7001"
+    command: [ "valkey-server", "--port", "7001", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes" ]
+    volumes:
+      - valkey-data-1:/data
+    networks:
+      - weatherapp-network
+
+  valkey-node-2:
+    image: valkey/valkey:latest
+    container_name:  weather-valkey-node-2
+    ports:
+      - "7002:7002"
+    command: [ "valkey-server", "--port", "7002", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes" ]
+    volumes:
+      - valkey-data-2:/data
+    networks:
+      - weatherapp-network
+
+  valkey-node-3:
+    image: valkey/valkey:latest
+    container_name:  weather-valkey-node-3
+    ports:
+      - "7003:7003"
+    command: [ "valkey-server", "--port", "7003", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes" ]
+    volumes:
+      - valkey-data-3:/data
+    networks:
+      - weatherapp-network
+
+  valkey-node-4:
+    image: valkey/valkey:latest
+    container_name:  weather-valkey-node-4
+    ports:
+      - "7004:7004"
+    command: [ "valkey-server", "--port", "7004", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes" ]
+    volumes:
+      - valkey-data-4:/data
+    networks:
+      - weatherapp-network
+
+
+  valkey-node-5:
+    image: valkey/valkey:latest
+    container_name:  weather-valkey-node-5
+    ports:
+      - "7005:7005"
+    command: [ "valkey-server", "--port", "7005", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes" ]
+    volumes:
+      - valkey-data-5:/data
+    networks:
+      - weatherapp-network
+
+
+  valkey-node-6:
+    image: valkey/valkey:latest
+    container_name:  weather-valkey-node-6
+    ports:
+      - "7006:7006"
+    command: [ "valkey-server", "--port", "7006", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes" ]
+    volumes:
+      - valkey-data-6:/data
+    networks:
+      - weatherapp-network
+
+
+
+  valkey-cluster-init:
+    image: valkey/valkey:latest
+    container_name: weather-valkey-cluster-init
+    depends_on:
+      - valkey-node-1
+      - valkey-node-2
+      - valkey-node-3
+      - valkey-node-4
+      - valkey-node-5
+      - valkey-node-6
+    command: >
+      sh -c "echo 'Ждем 8 секунд для стабилизации нод...' && sleep 8 &&
+      echo 'Инициализация кластера...' &&
+      valkey-cli --cluster create
+      $$(getent hosts weather-valkey-node-1 | awk '{print $$1}'):7001
+      $$(getent hosts weather-valkey-node-2 | awk '{print $$1}'):7002
+      $$(getent hosts weather-valkey-node-3 | awk '{print $$1}'):7003
+      $$(getent hosts weather-valkey-node-4 | awk '{print $$1}'):7004
+      $$(getent hosts weather-valkey-node-5 | awk '{print $$1}'):7005
+      $$(getent hosts weather-valkey-node-6 | awk '{print $$1}'):7006
+      --cluster-replicas 1 --cluster-yes"
+    networks:
+      - weatherapp-network
+
+  weatherapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: 1.0.0
+    container_name: weather-app
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-weatherdb}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+
+      # ИСПРАВЛЕНО: Смотрим на имя контейнера ноды в докере, а не на хост машину
+      REDIS_HOST: valkey-node-1
+      REDIS_PORT1: 7001
+      REDIS_PORT2: 7002
+      REDIS_PORT3: 7003
+
+      SPRING_MAIL_USERNAME: ${GOOGLE_EMAIL:-shingletonmccrimon@gmail.com}
+      SPRING_MAIL_PASSWORD: ${GOOGLE_PASSWORD:-avumonjajctytwsy}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      valkey-cluster-init:
+        condition: service_completed_successfully # Ждем полной готовности кластера!
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/actuator/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - weatherapp-network
+
+
+
+volumes:
+  valkey-data-1:
+  valkey-data-2:
+  valkey-data-3:
+  valkey-data-4:
+  valkey-data-5:
+  valkey-data-6:
+  rabbitmq_data:
+  postgres_data:
+    name: weatherapp_postgres_data
+
+networks:
+  weatherapp-network:
+    name: weatherapp-network
+    driver: bridge

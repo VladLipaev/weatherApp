@@ -1,0 +1,68 @@
+
+spring:
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: shingletonmccrimon@gmail.com
+    password: avumonjajctytwsy
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  application:
+    name: WeatherApp
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:postgres}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: none
+
+  liquibase:
+    change-log: classpath:db/changelog/changelog-master.yaml
+    user: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    enabled: true
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: /
+
+  data:
+    redis:
+      cluster:
+        nodes:
+          - ${REDIS_HOST:127.0.0.1}:${REDIS_PORT1:7001}
+          - ${REDIS_HOST:127.0.0.1}:${REDIS_PORT2:7002}
+          - ${REDIS_HOST:127.0.0.1}:${REDIS_PORT3:7003}
+
+      lettuce:
+        cluster:
+          refresh:
+            adaptive: true
+            period: 10s
+
+resilience4j:
+  retry:
+    retry-aspect-order: 1
+    instances:
+      weather-exponent:
+        max-attempts: 3
+        wait-duration: 200ms
+        exponential-backoff-multiplier: 2.0
+        exponential-max-wait-duration: 2s
+        retry-exceptions:
+          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - ru.itis.weatherapp.listener.WeatherApiException
+        fail-after-max-attempts: true
+server:
+  port: 8080

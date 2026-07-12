@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 05-01-changelog
+      author: weatherApp
+      sqlFile:
+        path: db/changelog/2026/07/05-01-changelog.sql
+        relativeToChangeFile: true
+        splitStatements: true
+        endDelimeter: ;
+  - changeSet:
+      id: 06-01-changelog
+      author: weatherApp
+      sqlFile:
+        path: db/changelog/2026/07/06-01-changelog.sql
+        relativeToChangeFile: true
+        splitStatements: true
+        endDelimeter: ;
+  - changeSet:
+      id: 06-02-changelog
+      author: weatherApp
+      sqlFile:
+        path: db/changelog/2026/07/06-02-changelog.sql
+        relativeToChangeFile: true
+        splitStatements: true
+        endDelimeter: ;
+  - include:
+      file: db/changelog/2026/07/06-03-changelog.sql
+  - include:
+      file: db/changelog/2026/07/08-01-changelog.sql
+  - include:
+      file: db/changelog/2026/07/07-03-changelog.sql
+  - include:
+      file: db/changelog/2026/07/11-01-changelog.sql
